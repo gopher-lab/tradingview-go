@@ -15,6 +15,7 @@ type Streamer struct {
 
 	connections map[string]*streamConn
 	mu          sync.RWMutex
+	wg          sync.WaitGroup
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -23,15 +24,16 @@ type Streamer struct {
 // streamConn wraps a connection with streaming state
 type streamConn struct {
 	*conn
-	symbol       string
-	resolution   string
-	candles      []Candle
-	candleMu     sync.RWMutex
-	reconnects   int
-	errors       int
-	lastError    string
-	stopCh       chan struct{}
-	onCandle     func(Candle)
+	symbol     string
+	resolution string
+	candles    []Candle
+	candleMu   sync.RWMutex
+	reconnects int
+	errors     int
+	lastError  string
+	stopCh     chan struct{}
+	stopOnce   sync.Once
+	onCandle   func(Candle)
 }
 
 // NewStreamer creates a new Streamer
@@ -77,6 +79,7 @@ func (s *Streamer) Subscribe(symbol, resolution string, onCandle func(Candle)) e
 	}
 
 	s.connections[key] = sc
+	s.wg.Add(1)
 	go s.runConnection(sc)
 
 	return nil
@@ -94,7 +97,9 @@ func (s *Streamer) Unsubscribe(symbol, resolution string) {
 	s.mu.Unlock()
 
 	if exists && sc != nil {
-		close(sc.stopCh)
+		sc.stopOnce.Do(func() {
+			close(sc.stopCh)
+		})
 		if sc.conn != nil {
 			sc.conn.close()
 		}
@@ -160,23 +165,29 @@ func (s *Streamer) Stats() []ConnectionStats {
 	return stats
 }
 
-// Close stops all streaming connections
+// Close stops all streaming connections and waits for goroutines to finish
 func (s *Streamer) Close() {
 	s.cancel()
 
 	s.mu.Lock()
 	for key, sc := range s.connections {
-		close(sc.stopCh)
+		sc.stopOnce.Do(func() {
+			close(sc.stopCh)
+		})
 		if sc.conn != nil {
 			sc.conn.close()
 		}
 		delete(s.connections, key)
 	}
 	s.mu.Unlock()
+
+	// Wait for all connection goroutines to finish
+	s.wg.Wait()
 }
 
 // runConnection maintains a persistent connection
 func (s *Streamer) runConnection(sc *streamConn) {
+	defer s.wg.Done()
 	backoff := newBackoff(s.config.ReconnectDelay, 5*time.Minute)
 
 	for {
@@ -288,4 +299,3 @@ func (s *Streamer) storeCandles(sc *streamConn, candles []Candle) {
 func (s *Streamer) key(symbol, resolution string) string {
 	return fmt.Sprintf("%s:%s", buildSymbol(symbol), buildResolution(resolution))
 }
-

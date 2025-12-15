@@ -63,4 +63,3 @@ var TimeframeResolutions = map[string]string{
 	"1W":  "W",
 	"1MN": "M",
 }
-

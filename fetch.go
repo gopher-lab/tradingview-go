@@ -86,4 +86,3 @@ func (f *Fetcher) fetchOnce(ctx context.Context, symbol, resolution string, bars
 		Timestamp:  time.Now().Unix(),
 	}, nil
 }
-

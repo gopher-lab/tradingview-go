@@ -118,4 +118,3 @@ func toFloat64(v interface{}) float64 {
 		return 0
 	}
 }
-

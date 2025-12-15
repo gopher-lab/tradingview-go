@@ -184,7 +184,10 @@ func (c *conn) read() ([]Candle, bool, error) {
 			if method == "du" || method == "timescale_update" {
 				if params, ok := data["p"].([]interface{}); ok && len(params) > 1 {
 					if chartData, ok := params[1].(map[string]interface{}); ok {
-						parsed, _ := parseCandles(chartData)
+						parsed, err := parseCandles(chartData)
+						if err != nil {
+							c.logger.Debugf("Failed to parse candles: %v", err)
+						}
 						candles = append(candles, parsed...)
 					}
 				}
@@ -259,4 +262,3 @@ func generateSessionID(prefix string) string {
 	n := atomic.AddInt64(&sessionCounter, 1)
 	return fmt.Sprintf("%s_%d_%d", prefix, time.Now().UnixNano(), n)
 }
-

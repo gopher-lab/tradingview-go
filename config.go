@@ -49,4 +49,3 @@ const (
 	maxActivityGap   = 30 * time.Second
 	maxPongGap       = 35 * time.Second
 )
-

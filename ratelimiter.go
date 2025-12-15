@@ -54,23 +54,3 @@ func (r *rateLimiter) wait() {
 	r.tokens--
 }
 
-func (r *rateLimiter) adjust(factor float64) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	r.refillRate *= factor
-	if r.refillRate < 0.1 {
-		r.refillRate = 0.1
-	}
-	if r.refillRate > 10 {
-		r.refillRate = 10
-	}
-}
-
-func min(a, b float64) float64 {
-	if a < b {
-		return a
-	}
-	return b
-}
-
