@@ -34,4 +34,3 @@ func (n *NoopLogger) Errorf(format string, args ...interface{}) {}
 
 // Ensure NoopLogger implements Logger
 var _ Logger = (*NoopLogger)(nil)
-
